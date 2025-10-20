@@ -1,0 +1,36 @@
+Ejercicio práctico (60%)
+Los archivos necesarios para la parte práctica se encuentran en un archivo .ZIP junto con este enunciado. En el archivo ZIP encontraréis el proyecto base sobre el que realizar la práctica. En base a este proyecto se trata de analizar el código existente y cómo mediante este código hacemos que el LED 0 de la placa DIPRO EDU KIT parpadee una vez por segundo (un segundo encendido, un segundo apagado) mientras no accionamos el Joystick.
+Para ello se configuran varios registros internos del microcontrolador siendo primero el puerto del LED 0 y posteriormente el puerto del Joystick para la posición Up (arriba).
+Primero declaramos una constante llamada LED0_0_Pin donde indicamos el pin dentro del puerto donde se encuentra y posteriormente LED0_0_GPIO_Port para indicar en qué puerto se encuentra este pin.
+#define LED_0_Pin GPIO_PIN_0
+#define LED_0_GPIO_Port GPIOH
+Esto se puede encontrar en el archivo main.h del proyecto base que se ha adjuntado al enunciado de esta PAC1.
+Para configurar este puerto hemos creado una función que se encuentra en gpio.c y que se llama UOC_GPIO_Init() en la que llevamos a cabo la configuración inicial utilizando las funciones que nos proporcionan las librerías del microcontrolador ARM que incorpora la placa. En este caso podréis ver cómo se configura el puerto de salida del LED 0 como
+NO_PULL dado que la propia placa ya incorpora un pull-up implementado.
+Aparte de la configuración del puerto en los archivos anteriores también encontraréis una inicialización del timer6 del microcontrolador (UOC_TIM6_Init()) que una vez configurado  hará que se ejecute la interrupción con la función del main.c HAL_TIM_PeriodElapsedCallback() que es donde se ejecuta la conmutación del valor del pin del LED 0. La implementación de la función de inicialización la encontraréis en el archivo tim.c y la implementación de la interrupción en el propio main.c del proyecto.
+Por otro lado tenemos un botón que corresponde al movimiento del Joystick hacia arriba (o adelante) y que como en el caso anterior también está declarado en el main.h
+#define BUTTON_UP_Pin GPIO_PIN_3
+#define BUTTON_UP_GPIO_Port GPIOA
+De esta forma, en el código actual, cuando se pulsa el botón se fuerza el encendido del LED 0 de forma directa, así pues:
+
+● Si no se mueve el Joystick, el led parpadea una vez por segundo.
+● Si se mueve el Joystick Up (o adelante), el LED 0 queda encendido fijo.
+A partir de este código se pide:
+
+[20%] (2 puntos): Se trata de modificar el código para que:
+● Todos los LEDs de la placa parpadeen a la vez que el LED 0 cada segundo: LED 0, LED 1, LED 2, LED 3, LED 4 i LED 5
+● Cuando el Joystick esté en posición Up (señal JOYSTICK_UP) fuerce todos los LEDs a quedarse encendidos y que cuando se encuentre en posición Down (señal JOYSTICK_DO) los fuerce a permanecer apagados.
+Tener en cuenta que los puertos asignados tanto de los LEDs como de Joystick se pueden encontrar en la página 3 del esquemático de la placa DIPRO EDU KIT dentro de los recursos de la PAC. Los LEDs aparecen conectados al microcontrolador como BAR_LEDx y los botones de JOYSTICK como JOYSTICK_XX en función de la dirección del Joystick pues cada dirección tiene un puerto asignado: UP, DOWN, RIGHT, LEFT.
+Esta parte de la práctica no hace falta que sea grabada en video, pero si dentro del ZIP de la entrega se debe pasar el proyecto funcionando junto con el proyecto del siguiente ejercicio.
+[40%] (4 puntos) Por último, utilizando el código base del proyecto y/o el de la primera parte de la práctica, se pide realizar un código que:
+- Cuando se tiene interacción con la placa y desde RESET, el LED 0 estará parpadeando una vez por segundo.
+- Con el Joystick a la derecha (RIGHT), por cada segundo que esté apretado se añadirá un LED a la secuencia de parpadeo y cuando se deje de apretar en esa dirección seguirá parpadeando.
+- Ejemplo. Si el LED 0 está parpadeando y se pulsa durante un segundo el Joystick a la derecha parpadean el LED 0 y el LED1, dos segundos se añade LED2, etc.
+- Con el Joystick a la izquierda (LEFT), por cada segundo que esté apretado se sacará un LED a la secuencia de parpadeo y cuando se deje de apretar en esa dirección permanecerá apagado.
+- Ejemplo. Si están parpadeando los LEDs 1,2 y 3, al pulsar a la izquierda del joystick dos segundos los LEDs 2 y 3 permanecerán apagados.
+- El LED 0 no puede dejar de parpadear nunca.
+- Con el Joystick arriba (Up), la frecuencia de parpadeo deberá multiplicarse por 2, parpadeando por cada segundo que pase más rápido, con un mínimo de 125ms.
+
+- Ejemplo: Por defecto parpadeo de un segundo, pulsamos adelante un segundo y el parpadeo pasa a ser cada 500ms.
+- Con el Joystick abajo (Down), la frecuencia de parpadeo deberá dividirse por 2, parpadeando por cada segundo que pase más lento con un máximo de 2 segundos.
+- Ejemplo: Por defecto parpadeo de un segundo, pulsamos adelante un segundo y el parpadeo pasa a ser cada 2s.

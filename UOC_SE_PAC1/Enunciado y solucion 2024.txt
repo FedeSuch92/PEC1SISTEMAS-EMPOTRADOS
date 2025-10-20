@@ -1,0 +1,260 @@
+Ejercicio práctico (60%)
+Los archivos necesarios para la parte práctica se encuentran en un archivo .ZIP junto con este enunciado. En el archivo ZIP encontraréis el proyecto base sobre el que realizar la práctica. En base a este proyecto se trata de analizar el código existente y cómo mediante
+este código hacemos que el LED 0 de la placa DIPRO EDU KIT parpadee una vez por segundo (un segundo encendido, un segundo apagado) mientras no accionamos el Joystick.
+Para ello se configuran varios registros internos del microcontrolador siendo primero el puerto del LED 0 y posteriormente el puerto del Joystick para la posición Up (arriba).
+Primero declaramos una constante llamada LED0_0_Pin donde indicamos el pin dentro del puerto donde se encuentra y posteriormente LED0_0_GPIO_Port para indicar en qué puerto se encuentra este pin.
+#define LED_0_Pin GPIO_PIN_0
+#define LED_0_GPIO_Port GPIOH
+Esto se puede encontrar en el archivo main.h del proyecto base que se ha adjuntado al enunciado de esta PAC1.
+Para configurar este puerto hemos creado una función que se encuentra en gpio.c y que se llama UOC_GPIO_Init() en la que llevamos a cabo la configuración inicial utilizando las funciones que nos proporcionan las librerías del microcontrolador ARM que incorpora la
+placa. En este caso podréis ver cómo se configura el puerto de salida del LED 0 como NO_PULL dado que la propia placa ya incorpora un pull-up implementado.
+Aparte de la configuración del puerto en los archivos anteriores también encontraréis una inicialización del timer6 del microcontrolador (UOC_TIM6_Init()) que una vez configurado hará que se ejecute la interrupción con la función del main.c
+HAL_TIM_PeriodElapsedCallback() que es donde se ejecuta la conmutación del valor del pin del LED 0. La implementación de la función de inicialización la encontraréis en el archivo tim.c y la implementación de la interrupción en el propio main.c del proyecto.
+
+Por otro lado tenemos un botón que corresponde al movimiento del Joystick hacia arriba (o adelante) y que como en el caso anterior también está declarado en el main.h
+#define BUTTON_UP_Pin GPIO_PIN_3
+#define BUTTON_UP_GPIO_Port GPIOA
+De esta forma, en el código actual, cuando se pulsa el botón se fuerza el encendido del LED 0 de forma directa, así pues:
+● Si no se mueve el Joystick, el led parpadea una vez por segundo.
+● Si se mueve el Joystick Up (o adelante), el LED 0 queda encendido fijo.
+A partir de este código se pide:
+[20%] (2 puntos): Se trata de modificar el código para que:
+● Todos los LEDs de la placa parpadeen a la vez que el LED 0 cada segundo: LED 0, LED 1, LED 2, LED 3, LED 4 i LED 5
+● Cuando el Joystick esté en posición Up (señal JOYSTICK_UP) fuerce todos los LEDs a quedarse encendidos y que cuando se encuentre en posición Down (señal JOYSTICK_DO) los fuerce a permanecer apagados.
+Tener en cuenta que los puertos asignados tanto de los LEDs como de Joystick se pueden encontrar en la página 3 del esquemático de la placa DIPRO EDU KIT dentro de los recursos de la PAC. Los LEDs aparecen conectados al microcontrolador como BAR_LEDx y los botones de JOYSTICK como JOYSTICK_XX en función de la dirección del Joystick pues cada dirección tiene un puerto asignado: UP, DOWN, RIGHT, LEFT.
+Esta parte de la práctica no hace falta que sea grabada en video, pero si dentro del ZIP de la entrega se debe pasar el proyecto funcionando junto con el proyecto del siguiente ejercicio.
+Para este apartado simplemente añadiendo los defines correspondientes como tocan en el main.h añadiéndolos junto con el LED_0 para tener todos los defines juntos y organizados.
+#define LED_0_Pin GPIO_PIN_0
+#define LED_0_GPIO_Port GPIOH
+#define LED_1_Pin GPIO_PIN_1
+#define LED_1_GPIO_Port GPIOH
+#define LED_2_Pin GPIO_PIN_3
+#define LED_2_GPIO_Port GPIOC
+#define LED_3_Pin GPIO_PIN_0
+#define LED_3_GPIO_Port GPIOA
+#define LED_4_Pin GPIO_PIN_1
+#define LED_4_GPIO_Port GPIOA
+#define LED_5_Pin GPIO_PIN_2
+#define LED_5_GPIO_Port GPIOA
+#define BUTTON_UP_Pin GPIO_PIN_3
+#define BUTTON_UP_GPIO_Port GPIOA
+#define BUTTON_DOWN_Pin GPIO_PIN_9
+#define BUTTON_DOWN_GPIO_Port GPIOC
+Por otra parte, se modifica UOC_GPIO_Init para añadir como en el caso del LED_0 los diferentes puertos definidos.
+Para los leds debería ser algo parecido a:
+GPIO_InitStruct.Pin = LED_1_Pin;
+GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+GPIO_InitStruct.Pull = GPIO_NOPULL;
+GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+HAL_GPIO_Init(LED_1_GPIO_Port, &GPIO_InitStruct);
+…
+Y para el Joystick:
+GPIO_InitStruct.Pin = BUTTON_UP_Pin;
+GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+GPIO_InitStruct.Pull = GPIO_NOPULL;
+GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+HAL_GPIO_Init(BUTTON_UP_GPIO_Port, &GPIO_InitStruct);
+…
+Ambos casos como NO_PULL por el simple hecho de que los pull-ups y pull-downs en la placa ya se encuentran implementados con resistencias físicas. Una vez aquí simplemente implementar lectura de los puertos de Joystick y actuar sobre los LEDS de forma directa. En cualquier caso la implementación era bastante libre una forma correcta de indicarlo sería haciendo la lógica en el bucle principal leyendo los botones para forzar a 1 o 0 los LEDS y hacer por ejemplo un HAL_GPIO_TogglePin por cada LED dentro de la interrupción siempre que ninguno de los botones estuviera apretado.
+HAL_GPIO_TogglePin(LED_0_GPIO_Port, LED_0_Pin);
+…
+
+
+[40%] (4 puntos) Por último, utilizando el código base del proyecto y/o el de la primera parte de la práctica, se pide realizar un código que:
+- Cuando se tiene interacción con la placa y desde RESET, el LED 0 estará parpadeando una vez por segundo.
+- Con el Joystick a la derecha (RIGHT), por cada segundo que esté apretado se añadirá un LED a la secuencia de parpadeo y cuando se deje de apretar en esa dirección seguirá parpadeando.
+- Ejemplo. Si el LED 0 está parpadeando y se pulsa durante un segundo el Joystick a la derecha parpadean el LED 0 y el LED1, dos segundos se añade LED2, etc.
+- Con el Joystick a la izquierda (LEFT), por cada segundo que esté apretado se sacará un LED a la secuencia de parpadeo y cuando se deje de apretar en esa dirección permanecerá apagado.
+- Ejemplo. Si están parpadeando los LEDs 1,2 y 3, al pulsar a la izquierda del joystick dos segundos los LEDs 2 y 3 permanecerán apagados.
+- El LED 0 no puede dejar de parpadear nunca.
+- Con el Joystick arriba (Up), la frecuencia de parpadeo deberá multiplicarse por 2, parpadeando por cada segundo que pase más rápido, con un mínimo de 125ms.
+- Ejemplo: Por defecto parpadeo de un segundo, pulsamos adelante un segundo y el parpadeo pasa a ser cada 500ms.
+- Con el Joystick abajo (Down), la frecuencia de parpadeo deberá dividirse por 2, parpadeando por cada segundo que pase más lento con un máximo de 2 segundos.
+- Ejemplo: Por defecto parpadeo de un segundo, pulsamos adelante un segundo y el parpadeo pasa a ser cada 2s.
+La implementación de este código se podía hacer de muchas formas diversas, como en este caso no sólo hacíamos aplicación de parpadeos sino que también contamos el tiempo de pulsación de los joysticks y además es una función muy específica y corta donde no ocupamos mucho tiempo de ejecución de interrupción, una manera sencilla para enfocar el código sería el de tener un timer que  controlara la parte de alumbrado y otro timer que controlara la parte de lectura del joystick por lo que tendrá dos llamadas a funciones desde la rutina de interrupción como las siguientes:
+void HAL_UOC_PEC1_TIM6_Interrupt() {
+/* TIM6 handle BEGIN*/
+// Monitorizamos el Joystick UP/DO: Doblamos o dividimos el período
+// Joystick UP
+if (1 == HAL_GPIO_ReadPin(BUTTON_UP_GPIO_Port, BUTTON_UP_Pin)) {
+joystick_up_time++;
+if ((joystick_up_time >= UOC_PEC1_CONFIG_JOYSTICK_THRESHOLD) && (tim7_period
+> 125)) {
+//Dividimos período
+tim7_period /= 2;
+joystick_up_time = 0;
+}
+} else {
+joystick_up_time = 0;
+}
+// Joystick DO
+if (1 == HAL_GPIO_ReadPin(BUTTON_DO_GPIO_Port, BUTTON_DO_Pin)) {
+joystick_do_time++;
+if ((joystick_do_time >= UOC_PEC1_CONFIG_JOYSTICK_THRESHOLD) && (tim7_period
+< 2000)) {
+//Multiplicamos período
+tim7_period *= 2;
+joystick_do_time = 0;
+}
+} else {
+joystick_do_time = 0;
+}
+// Monitoritzar Joystick LE/RI: Añadimos o quitamos LEDS
+// Joystick LE
+if (1 == HAL_GPIO_ReadPin(BUTTON_LE_GPIO_Port, BUTTON_LE_Pin)) {
+joystick_le_time++;
+if ((joystick_le_time >= UOC_PEC1_CONFIG_JOYSTICK_THRESHOLD) &&
+(LED_Array_Cursor > 0)) {
+// Quitamos un LED
+LED_Array_Cursor--;
+joystick_le_time = 0;
+}
+} else {
+joystick_le_time = 0;
+}
+// Joystick RI
+if (1 == HAL_GPIO_ReadPin(BUTTON_RI_GPIO_Port, BUTTON_RI_Pin)) {
+joystick_ri_time++;
+if ((joystick_ri_time >= UOC_PEC1_CONFIG_JOYSTICK_THRESHOLD) &&
+(LED_Array_Cursor < 5)) {
+// Añadimos un LED
+LED_Array_Cursor++;
+joystick_ri_time = 0;
+}
+} else {
+joystick_ri_time = 0;
+}
+/* TIM6 handle END */
+}
+void HAL_UOC_PEC1_TIM7_Interrupt() {
+/* TIM7 handle BEGIN */
+// LEDS control
+// Apagamos todos los led por defecto
+for (int i = LED_Array_Cursor + 1; i <= 5; i++) {
+LED_Array[i].port->BSRR = LED_Array[i].pin;
+}
+// Miramos el status actual del LED0
+LED_State = (LED_0_GPIO_Port->IDR & LED_0_Pin) ? GPIO_PIN_SET : GPIO_PIN_RESET;
+// Hacemos el Toggle (Se puede hacer con el Toggle pero de la siguiente manera se
+ataca directo al registro del micro)
+if (LED_State == GPIO_PIN_SET) {
+// Si LED0 era OFF, encedemos
+for (int i = 0; i <= LED_Array_Cursor; i++) {
+LED_Array[i].port->BRR = LED_Array[i].pin;
+}
+} else {
+// If LED0 era ON, apagamos
+for (int i = 0; i <= LED_Array_Cursor; i++) {
+LED_Array[i].port->BSRR = LED_Array[i].pin;
+}
+}
+/* TIM7 handle END */
+}
+Y dentro de la rutina de interrupcion actualiza los valores y propiedades de los timers:
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
+/* Crida al TIM6 handle (Lectura del Joystick) */
+if (htim->Instance == TIM6) {
+HAL_UOC_PEC1_TIM6_Interrupt();
+}
+/* Adjust del parpadeig del LED després de la interrupció anterior */
+if (__HAL_TIM_GET_AUTORELOAD(&htim7) != tim7_period - 1) {
+__HAL_TIM_SET_AUTORELOAD(&htim7, tim7_period - 1);
+__HAL_TIM_SET_COUNTER(&htim7, 0);
+}
+/* Crida al TIM7 handle (LED control) */
+if (htim->Instance == TIM7) {
+HAL_UOC_PEC1_TIM7_Interrupt();
+}
+}
+La implementación anterior es un desarrollo que sirve y focaliza en el uso de las interrupciones y los timers. Otra forma de implementarlo y que de cara a escalabilidad en caso de tener un gran número de interrupciones simultáneas sería no picando código dentro de las interrupciones y utilizando
+única y exclusivamente la función HAL_GetTick desde el bucle principal, dejando el tiempo de interrupción totalmente lo justo y necesario por parte del micrcontrolador:
+#define TEMPS_MAX 2000 //El máximo de tiempo entre parpadeos
+#define TEMPS_MÍN 125 //El tiempo mínimo entre parpadeos
+int main(void)
+{
+HAL_Init();
+SystemClock_Config();
+UOC_GPIO_Init();
+UOC_TIM6_Init();
+HAL_TIM_Base_Start_IT(&htim6);
+static uint32_t nombre_leds_actius = 1;
+GPIO_TypeDef* LED_GPIO_Port[] = {LED_0_GPIO_Port, LED_1_GPIO_Port, LED_2_GPIO_Port,
+LED_3_GPIO_Port, LED_4_GPIO_Port, LED_5_GPIO_Port};
+uint16_t LED_Pin[] = {LED_0_Pin, LED_1_Pin, LED_2_Pin, LED_3_Pin, LED_4_Pin, LED_5_Pin};
+static uint8_t estat_led = 0;
+static uint32_t interval_parpalleig = 1000; //1000 milisegons equivalen a 1 segon
+static uint32_t últim_temps_de_parpalleig = 0;
+uint32_t temps_presionat_dreta = 0;
+uint32_t temps_presionat_esquerra = 0;
+while (1)
+{
+if (HAL_GPIO_ReadPin(BUTTON_RIGHT_GPIO_Port, BUTTON_RIGHT_Pin)) {
+if (temps_presionat_dreta == 0) {
+//GUARDAMOS EL TIEMPO DE INICIO DE LA PULSACIÓN
+temps_presionat_dreta = HAL_GetTick();
+}
+//CUANDO PRESIONAMOS EL JOYSTICK A LA DERECHA CADA SEGUNDO ENCIENDAMOS UN LED
+MÁS
+if (HAL_GetTick() - temps_presionat_dreta >= 1000) {
+nombre_leds_actius++;
+if (nombre_leds_actius > 6) {
+nombre_leds_actius = 6;
+}
+temps_presionat_dreta = 0;
+}
+} else {
+//SI EL JOYSTICK NO HA SIDO PRESIONADO MÍNIMO 1 SEGUNDO, REINICIAMOS EL CONTADOR DE TIEMPO
+temps_presionat_dreta = 0;
+}
+if (HAL_GPIO_ReadPin(BUTTON_LEFT_GPIO_Port, BUTTON_LEFT_Pin)) {
+if (temps_presionat_esquerra == 0) {
+//GUARDAMOS EL TIEMPO DE INICIO DE LA PULSACIÓN
+temps_presionat_esquerra = HAL_GetTick();
+}
+//CUANDO PRESIONAMOS EL JOYSTICK A LA IZQUIERDO CADA SEGUNDO APAGAMOS UN LED
+MÁS
+if (HAL_GetTick() - temps_presionat_esquerra >= 1000) {
+nombre_leds_actius--;
+if (nombre_leds_actius <= 1) {
+nombre_leds_actius = 1;
+}
+temps_presionat_esquerra = 0;
+}
+} else {
+temps_presionat_esquerra = 0;
+}
+//APAGAMOS EL RESTO DE LEDS
+for (int i = nombre_leds_actius; i < 6; i++) {
+HAL_GPIO_WritePin(LED_GPIO_Port[i], LED_Pin[i], GPIO_PIN_SET);
+}
+if (HAL_GPIO_ReadPin(BUTTON_UP_GPIO_Port, BUTTON_UP_Pin)) {
+//EN EL SIGUIENTE IF AUMENTAMOS LA FRECUENCIA POR DOS
+if (interval_parpalleig > 125) {
+interval_parpalleig /= 2;
+HAL_Delay(1000);
+}
+} else if (HAL_GPIO_ReadPin(BUTTON_DOWN_GPIO_Port, BUTTON_DOWN_Pin)) {
+//EN EL SIGUIENTE IF REDUCIR LA FRECUENCIA POR DOS
+if (interval_parpalleig < 2000) {
+interval_parpalleig *= 2;
+HAL_Delay(1000);
+}
+}
+uint32_t current_time = HAL_GetTick(); //OBTENIM EL TEMPS ACTUAL
+if (current_time - últim_temps_de_parpalleig >= interval_parpalleig) {
+//ALTERNAMOS EL ESTADO DE LOS LEDS
+estat_led = !estat_led;
+//EN EL SIGUIENTE FORO, SE ENCIENDEN O SE APAGUAN LOS LEDS DEPENDEN DE SU
+ESTADO
+for (int i = 0; i < nombre_leds_actius; i++) {
+if (estat_led) {
+HAL_GPIO_WritePin(LED_GPIO_Port[i],LED_Pin[i],GPIO_PIN_SET);
+} else {
+HAL_GPIO_WritePin(LED_GPIO_Port[i],LED_Pin[i],GPIO_PIN_RESET);
+}
+}
+//ACTUALIZAMOS EL TIEMPO DE PARPELEO
+últim_temps_de_parpalleig = current_time;
+}
+}
+}
